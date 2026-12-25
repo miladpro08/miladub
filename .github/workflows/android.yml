@@ -1,0 +1,80 @@
+name: Build miladub APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept licenses and install SDK 34
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Fetch benchmark speech clip
+        run: |
+          mkdir -p app/src/main/assets
+          curl -sSL --retry 3 -o /tmp/whisper-tiny.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2
+          tar xjf /tmp/whisper-tiny.tar.bz2 -C /tmp sherpa-onnx-whisper-tiny/test_wavs/0.wav
+          cp /tmp/sherpa-onnx-whisper-tiny/test_wavs/0.wav app/src/main/assets/benchmark_en.wav
+
+      - name: Unit tests
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: Build installable APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Prepare APK file
+        run: cp app/build/outputs/apk/debug/app-debug.apk miladub-1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: miladub-apk
+          path: miladub-1.0.0.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: miladub v1.0.0
+          make_latest: true
+          fail_on_unmatched_files: true
+          body: |
+            First APK build of miladub (package `com.miladub.app`, Android 10+).
+
+            This APK is signed with the Android debug key, so it installs directly on a phone.
+            It contains the app only; the AI models (about 264 MB) are downloaded from inside the app on first run.
+
+            - Live dubbing of internal playback audio (Android 10+ playback capture, no microphone)
+            - Floating start/stop button and Persian subtitle overlay
+            - Offline Whisper tiny speech recognition, English → Persian translation, offline Persian voice
+            - File-dubbing mode for videos and audio files
+            - On-phone benchmark screen
+
+            Read the README for permissions, app limits and the device test checklist.
+            Not yet verified on a physical phone; the benchmark must be run on the phone.
+          files: miladub-1.0.0.apk
