@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="miladub"
+            android:textColor="@color/accent"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/MutedText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="Offline Persian dubbing for internal audio. Android 10+." />
+
+        <!-- Models -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1 · AI MODELS" />
+
+            <TextView
+                android:id="@+id/tvModelsStatus"
+                style="@style/BodyText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Checking models…" />
+
+            <ProgressBar
+                android:id="@+id/progressModels"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="10dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/bg_progress"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvDownloadDetail"
+                style="@style/MutedText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnDownloadModels"
+                style="@style/PrimaryButton"
+                android:layout_marginTop="12dp"
+                android:text="Download models" />
+        </LinearLayout>
+
+        <!-- Permissions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2 · PERMISSIONS" />
+
+            <TextView
+                android:id="@+id/tvPermissions"
+                style="@style/BodyText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Checking permissions…" />
+
+            <Button
+                android:id="@+id/btnPermissions"
+                style="@style/SecondaryButton"
+                android:layout_marginTop="12dp"
+                android:text="Grant permissions" />
+        </LinearLayout>
+
+        <!-- Start / tools -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3 · DUBBING" />
+
+            <TextView
+                style="@style/MutedText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Start dubbing, then play a video or audio in another app. Android shows a capture consent dialog. Tap the floating button to stop or start. The original audio keeps playing." />
+
+            <Button
+                android:id="@+id/btnStartDubbing"
+                style="@style/PrimaryButton"
+                android:layout_marginTop="12dp"
+                android:text="Start internal-audio dubbing" />
+
+            <Button
+                android:id="@+id/btnFileMode"
+                style="@style/SecondaryButton"
+                android:layout_marginTop="10dp"
+                android:text="Dub a file (video or audio)…" />
+
+            <Button
+                android:id="@+id/btnBenchmark"
+                style="@style/SecondaryButton"
+                android:layout_marginTop="10dp"
+                android:text="Benchmark models on this phone" />
+
+            <Button
+                android:id="@+id/btnVoiceTest"
+                style="@style/SecondaryButton"
+                android:layout_marginTop="10dp"
+                android:text="Test Persian voice" />
+        </LinearLayout>
+
+        <!-- Support notes -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="WHAT WORKS — AND WHAT DOES NOT" />
+
+            <TextView
+                style="@style/MutedText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:text="• Android lets miladub capture other apps' media audio, but each app can opt out. Apps that block capture (often DRM video and music apps) will give silence; miladub reports this after 6 seconds.\n• The RECORD_AUDIO permission is called “microphone” by Android, but miladub uses it only for internal playback capture. It never opens the microphone.\n• miladub's own voice is marked as not capturable, so the dub never feeds back into the recognizer.\n• Translation uses English as a bridge: speech → detected language → English (Whisper translate for non-English) → Persian. Persian speech is transcribed directly. Accuracy is limited by the small on-device models, especially for languages other than English or Persian.\n• After the models are downloaded, no network connection is used." />
+        </LinearLayout>
+
+        <!-- Log -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="STATUS" />
+
+            <TextView
+                android:id="@+id/tvLog"
+                style="@style/MutedText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textIsSelectable="true"
+                android:text="Ready." />
+
+            <Button
+                android:id="@+id/btnShare"
+                style="@style/SecondaryButton"
+                android:layout_marginTop="10dp"
+                android:text="Share results"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
