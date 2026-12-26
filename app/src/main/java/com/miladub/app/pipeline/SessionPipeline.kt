@@ -1,6 +1,5 @@
 package com.miladub.app.pipeline
 
-import android.os.SystemClock
 import android.util.Log
 import com.miladub.app.audio.AudioPlayer
 import com.miladub.app.vad.SpeechSegmenter
@@ -27,16 +26,19 @@ class SessionPipeline(
     private val processor = DubProcessor(engines)
     private val segmenter = SpeechSegmenter(engines.vadModel)
     private val queue = ArrayBlockingQueue<FloatArray>(3)
+    private val speechQueue = ArrayBlockingQueue<SegmentResult>(2)
     private val player = AudioPlayer()
 
     @Volatile
     private var running = false
     private var worker: Thread? = null
+    private var synthesisWorker: Thread? = null
 
     fun start() {
         if (running) return
         running = true
         player.start(engines.tts.sampleRate)
+        synthesisWorker = Thread({ synthesisLoop() }, "miladub-synthesis").also { it.start() }
         worker = Thread({ workLoop() }, "miladub-pipeline").also { it.start() }
     }
 
@@ -68,17 +70,35 @@ class SessionPipeline(
             if (!running) break
 
             try {
-                val start = SystemClock.elapsedRealtime()
-                val result = processor.process(segment, SAMPLE_RATE, speed)
-                val latency = SystemClock.elapsedRealtime() - start
-                if (result != null && running) {
-                    listener.onResult(result, latency)
-                    if (result.ttsSamples.isNotEmpty()) {
-                        player.enqueue(result.ttsSamples, dropOld = true)
-                    }
+                val prepared = processor.prepare(segment, SAMPLE_RATE) ?: continue
+                if (!running) break
+                if (!speechQueue.offer(prepared)) {
+                    speechQueue.poll()
+                    listener.onBacklogDropped()
+                    speechQueue.offer(prepared)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Segment processing failed", e)
+                Log.e(TAG, "Recognition/translation failed", e)
+            }
+        }
+    }
+
+    private fun synthesisLoop() {
+        while (running) {
+            val prepared = try {
+                speechQueue.poll(200, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                break
+            } ?: continue
+            if (!running) break
+            try {
+                val result = processor.synthesize(prepared, speed)
+                if (!running) break
+                val latency = result.asrMs + result.pivotMs + result.mtMs + result.ttsMs
+                listener.onResult(result, latency)
+                if (result.ttsSamples.isNotEmpty()) player.enqueue(result.ttsSamples, dropOld = true)
+            } catch (e: Exception) {
+                Log.e(TAG, "Synthesis failed", e)
             }
         }
     }
@@ -87,13 +107,22 @@ class SessionPipeline(
     override fun close() {
         running = false
         worker?.interrupt()
-        val t = worker
-        worker = null
-        if (t != null && t !== Thread.currentThread()) {
-            // Wait for an in-flight segment so native models are never released
-            // while the worker is still inside them.
-            runCatching { t.join(30_000) }
+        synthesisWorker?.interrupt()
+        // Called from the service's IO executor after capture has stopped.
+        // Do not release native models until both workers have exited.
+        for (t in listOf(worker, synthesisWorker)) {
+            if (t != null && t !== Thread.currentThread()) {
+                var interrupted = false
+                while (t.isAlive) {
+                    try { t.join() } catch (e: InterruptedException) { interrupted = true }
+                }
+                if (interrupted) Thread.currentThread().interrupt()
+            }
         }
+        worker = null
+        synthesisWorker = null
+        queue.clear()
+        speechQueue.clear()
         player.stop()
         runCatching { segmenter.close() }
     }
