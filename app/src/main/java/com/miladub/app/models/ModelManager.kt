@@ -74,7 +74,7 @@ object ModelManager {
         // 1. Whisper tiny (archive)
         if (!ModelCatalog.whisperReady(root)) {
             deleteIfExists(File(root, ModelCatalog.WHISPER_DIR))
-            val tar = File(context.cacheDir, "whisper-tiny.tar.bz2")
+            val tar = File(root, "whisper-tiny.tar.bz2")
             try {
                 download(ModelCatalog.URL_WHISPER, tar, ModelCatalog.WHISPER_TAR_BYTES) { done ->
                     progress(done, "Whisper speech model — downloading ${percent(done, ModelCatalog.WHISPER_TAR_BYTES)}")
@@ -92,8 +92,10 @@ object ModelManager {
                     File(tmp, "tiny-tokens.txt").length() != ModelCatalog.WHISPER_TOKENS_BYTES
                 ) throw IOException("The Whisper model archive was not valid. Please try the download again.")
                 replaceDir(tmp, File(root, ModelCatalog.WHISPER_DIR))
-            } finally {
                 tar.delete()
+            } catch (e: IOException) {
+                Log.e(TAG, "Model installation failed; archive retained", e)
+                throw e
             }
         }
         completed += ModelCatalog.WHISPER_TAR_BYTES
@@ -113,7 +115,7 @@ object ModelManager {
 
         // 3. Persian Piper voice (archive with espeak-ng-data)
         if (!ModelCatalog.ttsReady(root)) {
-            val tar = File(context.cacheDir, "vits-piper-fa.tar.bz2")
+            val tar = File(root, "vits-piper-fa.tar.bz2")
             try {
                 download(ModelCatalog.URL_TTS, tar, ModelCatalog.TTS_TAR_BYTES) { done ->
                     progress(done, "Persian voice — downloading ${percent(done, ModelCatalog.TTS_TAR_BYTES)}")
@@ -136,8 +138,10 @@ object ModelManager {
                 deleteIfExists(target)
                 if (!tmp.renameTo(target)) throw IOException("Could not move the Persian voice into place.")
                 if (!ModelCatalog.ttsReady(root)) throw IOException("The Persian voice files are incomplete.")
-            } finally {
                 tar.delete()
+            } catch (e: IOException) {
+                Log.e(TAG, "Model installation failed; archive retained", e)
+                throw e
             }
         }
         completed += ModelCatalog.TTS_TAR_BYTES
@@ -192,8 +196,18 @@ object ModelManager {
 
     private fun download(url: String, dest: File, expectedBytes: Long, onPartBytes: (Long) -> Unit) {
         dest.parentFile?.mkdirs()
+        if (dest.isFile && dest.length() == expectedBytes) {
+            onPartBytes(expectedBytes)
+            return
+        }
         val part = File(dest.parentFile, dest.name + ".part")
         var have = if (part.isFile) part.length() else 0L
+        if (have == expectedBytes && part.isFile) {
+            if (dest.exists()) dest.delete()
+            if (!part.renameTo(dest)) throw IOException("Could not save ${dest.name}.")
+            onPartBytes(expectedBytes)
+            return
+        }
         if (have > expectedBytes) {
             part.delete()
             have = 0
