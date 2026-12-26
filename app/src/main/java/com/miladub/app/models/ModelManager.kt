@@ -87,7 +87,10 @@ object ModelManager {
                     "sherpa-onnx-whisper-tiny/tiny-tokens.txt" to "tiny-tokens.txt"
                 )
                 extractTarBz2(tar, tmp) { name -> wanted[name] }
-                if (!ModelCatalog.whisperReady(tmp)) throw IOException("The Whisper model archive was not valid. Please try the download again.")
+                if (File(tmp, "tiny-encoder.int8.onnx").length() != ModelCatalog.WHISPER_ENCODER_BYTES ||
+                    File(tmp, "tiny-decoder.int8.onnx").length() != ModelCatalog.WHISPER_DECODER_BYTES ||
+                    File(tmp, "tiny-tokens.txt").length() != ModelCatalog.WHISPER_TOKENS_BYTES
+                ) throw IOException("The Whisper model archive was not valid. Please try the download again.")
                 replaceDir(tmp, File(root, ModelCatalog.WHISPER_DIR))
             } finally {
                 tar.delete()
@@ -124,7 +127,10 @@ object ModelManager {
                         null
                     }
                 }
-                if (!ModelCatalog.ttsReady(tmp)) throw IOException("The Persian voice archive was not valid. Please try the download again.")
+                if (File(tmp, "fa_IR-gyro-medium.onnx").length() != ModelCatalog.TTS_MODEL_BYTES ||
+                    File(tmp, "tokens.txt").length() <= 500 ||
+                    !File(tmp, "espeak-ng-data/fa_dict").isFile
+                ) throw IOException("The Persian voice archive was not valid. Please try the download again.")
                 val ttsParent = File(root, "tts").apply { mkdirs() }
                 val target = File(ttsParent, "vits-piper-fa_IR-gyro-medium-int8")
                 deleteIfExists(target)
