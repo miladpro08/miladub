@@ -23,8 +23,12 @@ jobs:
           curl -fsSL --retry 3 -o /tmp/whisper.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2
           tar xjf /tmp/whisper.tar.bz2 -C /tmp sherpa-onnx-whisper-tiny/test_wavs/0.wav
           cp /tmp/sherpa-onnx-whisper-tiny/test_wavs/0.wav app/src/main/assets/benchmark_en.wav
+      - name: Merge native libraries and align ONNX JNI
+        run: |
+          gradle --no-daemon :app:mergeDebugNativeLibs
+          python3 tools/align_ort.py app/build/intermediates/merged_native_libs/debug/mergeDebugNativeLibs/out
       - name: Test and build
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+        run: gradle --no-daemon testDebugUnitTest assembleDebug -x :app:mergeDebugNativeLibs
       - name: Inspect packaged native runtime
         run: |
           set -eu
@@ -41,6 +45,15 @@ jobs:
                 readelf --version-info "$f" | grep -E 'VERS_|File: libonnxruntime' || true
               fi
             done
+          done
+      - name: Verify native symbol versions
+        run: |
+          set -eu
+          for abi in arm64-v8a armeabi-v7a; do
+            d=/tmp/apk/lib/$abi
+            readelf --dyn-syms --wide "$d/libonnxruntime.so" | grep 'OrtGetApiBase@@VERS_1.27.1'
+            readelf --dyn-syms --wide "$d/libonnxruntime4j_jni.so" | grep 'OrtGetApiBase@VERS_1.27.1'
+            readelf --dyn-syms --wide "$d/libsherpa-onnx-jni.so" | grep 'OrtGetApiBase@VERS_1.27.1'
           done
       - uses: actions/upload-artifact@v4
         with:
