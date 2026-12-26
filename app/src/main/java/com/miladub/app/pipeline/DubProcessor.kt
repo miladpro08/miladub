@@ -28,7 +28,14 @@ data class SegmentResult(
  */
 class DubProcessor(private val engines: Engines) {
 
+    /** Sequential entry point for file mode and benchmarks. */
     fun process(samples: FloatArray, sampleRate: Int = 16000, speed: Float = 1.0f): SegmentResult? {
+        val prepared = prepare(samples, sampleRate) ?: return null
+        return synthesize(prepared, speed)
+    }
+
+    /** ASR and translation only. Called by the live recognition worker. */
+    fun prepare(samples: FloatArray, sampleRate: Int = 16000): SegmentResult? {
         if (samples.isEmpty()) return null
         val audioMs = samples.size * 1000L / sampleRate
         if (rms(samples) < MIN_RMS) return null
@@ -66,22 +73,29 @@ class DubProcessor(private val engines: Engines) {
             persian = translated
         }
 
-        t = SystemClock.elapsedRealtime()
-        val ttsSamples = engines.tts.synthesize(persian, speed)
-        val ttsMs = SystemClock.elapsedRealtime() - t
-
         return SegmentResult(
             sourceLang = lang,
             transcript = transcript,
             pivotEnglish = pivot,
             persian = persian,
-            ttsSamples = ttsSamples,
-            ttsSampleRate = engines.tts.sampleRate,
+            ttsSamples = FloatArray(0),
+            ttsSampleRate = 0,
             audioMs = audioMs,
             asrMs = asrMs,
             pivotMs = pivotMs,
             mtMs = mtMs,
-            ttsMs = ttsMs
+            ttsMs = 0
+        )
+    }
+
+    /** Called by a separate live synthesis worker, or by process() in file mode. */
+    fun synthesize(prepared: SegmentResult, speed: Float = 1.0f): SegmentResult {
+        val start = SystemClock.elapsedRealtime()
+        val samples = engines.tts.synthesize(prepared.persian, speed)
+        return prepared.copy(
+            ttsSamples = samples,
+            ttsSampleRate = engines.tts.sampleRate,
+            ttsMs = SystemClock.elapsedRealtime() - start
         )
     }
 
